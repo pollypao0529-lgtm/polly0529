@@ -1,0 +1,90 @@
+import java.util.Arrays;
+import java.util.Random;
+
+public class GenshinPullSimulator {
+
+    // 模擬一次抽到 UP 角色所需的抽數
+    public static int simulateOneRun(Random rnd) {
+        int pulls = 0;
+        int pity = 0;
+        boolean guaranteed = false; // 小保底（上一次歪了）
+        while (true) {
+            pulls++;
+            pity++;
+
+            boolean is5Star;
+            if (pity == 90) {
+                is5Star = true; // 大保底
+            } else {
+                is5Star = rnd.nextDouble() < 0.006; // 0.6% 基礎機率
+            }
+
+            if (is5Star) {
+                pity = 0; // pity 重置
+                if (guaranteed || rnd.nextDouble() < 0.5) {
+                    return pulls; // 成功拿到 UP
+                } else {
+                    guaranteed = true; // 歪了，進入小保底
+                }
+            }
+        }
+    }
+
+    // 執行多次模擬並回傳結果陣列
+    public static int[] runSimulations(int runs, Long seed) {
+        Random rnd = (seed == null) ? new Random() : new Random(seed);
+        int[] results = new int[runs];
+        for (int i = 0; i < runs; i++) {
+            results[i] = simulateOneRun(rnd);
+        }
+        return results;
+    }
+
+    // 計算統計數據並印出
+    public static void printStatistics(int[] results) {
+        int n = results.length;
+        double sum = 0.0;
+        for (int v : results) sum += v;
+        double mean = sum / n;
+
+        Arrays.sort(results);
+
+        double median;
+        if (n % 2 == 1) {
+            median = results[n / 2];
+        } else {
+            median = (results[n / 2 - 1] + results[n / 2]) / 2.0;
+        }
+
+        int idx90 = (int) Math.ceil(0.90 * n) - 1;
+        int idx99 = (int) Math.ceil(0.99 * n) - 1;
+        int p90 = results[Math.max(0, Math.min(n - 1, idx90))];
+        int p99 = results[Math.max(0, Math.min(n - 1, idx99))];
+
+        System.out.println("Simulations: " + n);
+        System.out.printf("Mean pulls: %.2f%n", mean);
+        System.out.printf("Median pulls: %.0f%n", median);
+        System.out.println("90th percentile: " + p90);
+        System.out.println("99th percentile: " + p99);
+    }
+
+    public static void main(String[] args) {
+        int sims = 100000;      // 模擬次數，預設 100k
+        Long seed = 42L;        // 若要不固定，改成 null
+
+        // 可從命令列讀取參數（選用）
+        if (args.length >= 1) {
+            try {
+                sims = Integer.parseInt(args[0]);
+            } catch (NumberFormatException ignored) {}
+        }
+        if (args.length >= 2) {
+            try {
+                seed = Long.parseLong(args[1]);
+            } catch (NumberFormatException ignored) {}
+        }
+
+        int[] results = runSimulations(sims, seed);
+        printStatistics(results);
+    }
+}
